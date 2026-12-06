@@ -428,8 +428,18 @@ where
     let mut current_query = current_edge.side_query(line_to);
 
     let iterate_ccw = current_query.is_on_left_side();
+    // One full turn round the vertex meets every out edge. A sound fan always offers a way out
+    // within it; one that does not is a corrupted triangulation (an imprecise split), which would
+    // otherwise be turned round forever.
+    let degree = vertex.out_edges().count();
+    let mut turns = 0usize;
 
     loop {
+        turns += 1;
+        assert!(
+            turns <= degree + 1,
+            "no way out of a vertex after a full turn round it"
+        );
         if current_query.is_on_line() && !current_edge.project_point(line_to).is_before_edge() {
             return VertexOutDirection::EdgeOverlap(current_edge);
         }

@@ -881,9 +881,12 @@ where
         // Other than that, this method implements a "fast path" for adding a constraint edge if no existing edge is
         // being intersected. The fast path does not need to identify the whole conflict region again as those
         // edges are being tracked.
-        // Every pass either crosses an edge, follows one, or splits one, and a straight line
-        // meets each edge at most once; the bound only trips when the line stops advancing
-        // (a corrupted triangulation, e.g. a self-loop edge after an imprecise split).
+        // A straight line meets each edge at most once, so it splits each constraint edge present
+        // now at most once, and between two splits it passes each edge at most once. Past either
+        // bound the line has stopped advancing: an imprecise split corrupted the triangulation
+        // (a self-loop edge walked forever, or the same place split again and again).
+        let max_splits = 2 * self.num_constraints() + 16;
+        let mut splits = 0usize;
         let mut steps = 0usize;
         while let Some(intersection) = iterator.next() {
             steps += 1;
@@ -891,6 +894,16 @@ where
                 steps <= 4 * (self.num_undirected_edges() + self.num_vertices()) + 64,
                 "add_constraint_and_split made no progress along the constraint"
             );
+            if let Intersection::EdgeIntersection(edge) = &intersection {
+                if edge.is_constraint_edge() {
+                    splits += 1;
+                    steps = 0;
+                    assert!(
+                        splits <= max_splits,
+                        "add_constraint_and_split kept splitting the same constraint"
+                    );
+                }
+            }
             match intersection {
                 Intersection::EdgeOverlap(edge) => {
                     result.push(edge.fix());
